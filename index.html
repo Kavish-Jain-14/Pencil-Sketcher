@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Professional Pencil Sketcher</title>
+
+<!-- Bootstrap & Icons -->
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/cropperjs@1.5.13/dist/cropper.min.css" rel="stylesheet">
+
+<style>
+:root {
+  --sidebar-bg: linear-gradient(180deg, #1f2937, #374151);
+  --sidebar-color: #fff;
+  --main-bg: #f0f2f5;
+  --card-bg: #fff;
+  --text-color: #000;
+}
+[data-theme="dark"] {
+  --sidebar-bg: linear-gradient(180deg, #111827, #1e293b);
+  --sidebar-color: #e5e7eb;
+  --main-bg: #1e1e2f;
+  --card-bg: #2a2a3f;
+  --text-color: #e5e7eb;
+}
+
+body {
+  background: var(--main-bg);
+  color: var(--text-color);
+  font-family: 'Segoe UI', sans-serif;
+  transition: all 0.4s ease;
+}
+
+.sidebar {
+  background: var(--sidebar-bg);
+  color: var(--sidebar-color);
+  padding: 30px 20px;
+  min-height: 100vh;
+  border-radius: 0 20px 20px 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  transition: all 0.4s ease;
+}
+
+.sidebar h3 {
+  text-align: center;
+  margin-bottom: 30px;
+}
+
+.sidebar .section {
+  margin-bottom: 25px;
+}
+
+.sidebar .btn-mode {
+  width: 100%;
+  margin-bottom: 10px;
+  transition: all 0.3s ease;
+}
+
+.main {
+  padding: 40px 30px;
+  transition: all 0.4s ease;
+}
+
+.image-container {
+  background: var(--card-bg);
+  border-radius: 15px;
+  padding: 20px;
+  box-shadow: 0 8px 20px rgba(0,0,0,0.2);
+  text-align: center;
+  transition: all 0.4s ease;
+}
+
+.image-container img {
+  max-width: 100%;
+  border-radius: 12px;
+  transition: opacity 0.5s ease;
+}
+
+.slider-container {
+  margin: 15px 0;
+}
+
+.crop-active img {
+  border: 3px solid #0d6efd;
+  border-radius: 12px;
+}
+</style>
+</head>
+
+<body data-theme="light">
+<div class="container-fluid">
+  <div class="row">
+    <!-- Sidebar -->
+    <div class="col-md-3 sidebar d-flex flex-column justify-content-between">
+      <div>
+        <h3><i class="bi bi-pencil-square"></i> Sketcher</h3>
+
+        <!-- Upload -->
+        <div class="section">
+          <h6>Upload Image</h6>
+          <form method="POST" enctype="multipart/form-data">
+            <input type="file" name="image" accept="image/*" required class="form-control mb-2">
+            <button type="submit" class="btn btn-info btn-mode"><i class="bi bi-upload"></i> Upload</button>
+          </form>
+        </div>
+
+        <!-- Sketch Controls -->
+        <div class="section">
+          <h6>Sketch Controls</h6>
+          <label for="intensitySlider" class="form-label">Intensity:</label>
+          <input type="range" id="intensitySlider" min="5" max="51" step="2" value="21" class="form-range" oninput="updateImage()">
+          <span id="intensityValue">21</span>
+
+          <div class="form-check mt-2">
+            <input class="form-check-input" type="checkbox" id="edgeToggle" checked onchange="updateImage()">
+            <label class="form-check-label" for="edgeToggle">Enhance Edges</label>
+          </div>
+        </div>
+
+        <!-- Crop Controls -->
+        <div class="section">
+          <button class="btn btn-warning btn-mode mb-2" onclick="startCrop()"><i class="bi bi-crop"></i> Crop</button>
+        </div>
+      </div>
+
+      <!-- Bottom buttons -->
+      <div class="section">
+        <button class="btn btn-success btn-mode mb-2" onclick="downloadImage()"><i class="bi bi-download"></i> Download</button>
+        <button class="btn btn-outline-light btn-mode mb-2" onclick="toggleTheme()"><i class="bi bi-moon-stars"></i> Dark/Light Mode</button>
+        <button class="btn btn-dark btn-mode" onclick="resetApp()"><i class="bi bi-arrow-counterclockwise"></i> Reset</button>
+      </div>
+    </div>
+
+    <!-- Main Area -->
+    <div class="col-md-9 main">
+      <div class="image-container" id="image-container">
+        {% if uploaded_image %}
+          <h5>Uploaded Image Sketch</h5>
+          <img id="uploadedImg" src="{{ url_for('process_image', filename=uploaded_image, intensity=21, edges='true') }}">
+        {% else %}
+          <h5>Upload an image to start sketching</h5>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Scripts -->
+<script src="https://cdn.jsdelivr.net/npm/cropperjs@1.5.13/dist/cropper.min.js"></script>
+<script>
+let cropper;
+let cropButton;
+const uploadedImg = document.getElementById('uploadedImg');
+
+function updateImage() {
+  if (!uploadedImg) return;
+  const intensity = document.getElementById('intensitySlider').value;
+  const edges = document.getElementById('edgeToggle').checked;
+  document.getElementById('intensityValue').innerText = intensity;
+
+  uploadedImg.style.opacity = 0;
+  setTimeout(() => {
+    uploadedImg.src = `/process_image/${uploadedImg.src.split('/').pop().split('?')[0]}?intensity=${intensity}&edges=${edges}&t=${Date.now()}`;
+    uploadedImg.onload = () => { uploadedImg.style.opacity = 1; };
+  }, 200);
+}
+
+function toggleTheme() {
+  const body = document.body;
+  body.setAttribute('data-theme', body.getAttribute('data-theme') === 'light' ? 'dark' : 'light');
+}
+
+function startCrop() {
+  if (!uploadedImg) return;
+
+  const container = document.getElementById('image-container');
+  if (cropper) {
+    cropper.destroy();
+    cropper = null;
+    container.classList.remove('crop-active');
+    if (cropButton) { cropButton.remove(); cropButton = null; }
+    return;
+  }
+
+  container.classList.add('crop-active');
+  cropper = new Cropper(uploadedImg, { viewMode: 1 });
+
+  if (!cropButton) {
+    cropButton = document.createElement('button');
+    cropButton.className = "btn btn-primary mt-3";
+    cropButton.innerText = "Apply Crop";
+    cropButton.onclick = applyCrop;
+    uploadedImg.parentElement.appendChild(cropButton);
+  }
+}
+
+async function applyCrop() {
+  if (!cropper) return;
+  const data = cropper.getData(true);
+  const intensity = document.getElementById('intensitySlider').value;
+  const edges = document.getElementById('edgeToggle').checked;
+
+  const payload = {
+    filename: '{{ uploaded_image }}',
+    x: data.x, y: data.y, w: data.width, h: data.height,
+    intensity: intensity, edges: edges
+  };
+
+  const res = await fetch('/crop_image', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  uploadedImg.src = url;
+
+  cropper.destroy();
+  cropper = null;
+  document.getElementById('image-container').classList.remove('crop-active');
+  if (cropButton) { cropButton.remove(); cropButton = null; }
+}
+
+function resetApp() {
+  if (uploadedImg) uploadedImg.src = '';
+  document.getElementById('intensitySlider').value = 21;
+  document.getElementById('intensityValue').innerText = 21;
+  document.getElementById('edgeToggle').checked = true;
+}
+
+function downloadImage() {
+  if (!uploadedImg) return;
+  const a = document.createElement('a');
+  a.href = uploadedImg.src;
+  a.download = `sketch_${Date.now()}.png`;
+  a.click();
+}
+</script>
+</body>
+</html>
